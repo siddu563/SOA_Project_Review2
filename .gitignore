@@ -7,3 +7,6 @@ target/
 .env.*
 !.env.example
 .DS_Store
+**/.terraform/
+*.tfstate
+*.tfstate.*
