@@ -6,6 +6,8 @@ import com.learnknow.assignment.AssignmentServiceApplication.Assignment;
 import com.learnknow.assignment.AssignmentServiceApplication.AssignmentRequest;
 import com.learnknow.assignment.AssignmentServiceApplication.SubmitRequest;
 import com.learnknow.assignment.client.AccessVerificationClient;
+import com.learnknow.assignment.client.AiEvaluationClient;
+import com.learnknow.assignment.client.AiEvaluationClient.AiEvalResult;
 import com.learnknow.assignment.exception.EnrollmentRequiredException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +27,10 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -55,10 +60,15 @@ public class AssignmentServiceTest {
     @MockitoBean
     private AccessVerificationClient accessClient;
 
+    @MockitoBean
+    private AiEvaluationClient aiEvaluationClient;
+
     @BeforeEach
     void setUp() {
         submissionRepository.deleteAll();
         assignmentRepository.deleteAll();
+        when(aiEvaluationClient.evaluate(anyLong(), any(), any()))
+                .thenReturn(new AiEvalResult(90, true, "SUBMITTED", "Evaluated cleanly"));
     }
 
     @Test
@@ -230,5 +240,40 @@ public class AssignmentServiceTest {
 
         mockMvc.perform(get("/api/assignments/" + saved.id))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testSubmitWithAiAutoGradingSetsGradedScoreAndFeedback() throws Exception {
+        Assignment a = new Assignment();
+        a.courseId = 3L; a.title = "Auto Graded Lab";
+        Assignment saved = assignmentRepository.save(a);
+
+        when(aiEvaluationClient.evaluate(anyLong(), any(), any()))
+                .thenReturn(new AiEvalResult(95, true, "GRADED", "Well-structured solution"));
+
+        SubmitRequest subReq = new SubmitRequest(4L, "public class Main { public static void main(String[] a) { System.out.println(1); } }");
+        mockMvc.perform(post("/api/assignments/" + saved.id + "/submit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(subReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("GRADED")))
+                .andExpect(jsonPath("$.score", is(95)))
+                .andExpect(jsonPath("$.feedback", is("Well-structured solution")));
+    }
+
+    @Test
+    void testAiEvaluationClientHttpContract() {
+        RestTemplate rawRestTemplate = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.createServer(rawRestTemplate);
+        AiEvaluationClient client = new AiEvaluationClient(rawRestTemplate);
+
+        server.expect(requestTo("http://AI-SERVICE/api/ai/evaluate"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"score\":85,\"passed\":true,\"status\":\"GRADED\",\"feedback\":\"Good\"}", MediaType.APPLICATION_JSON));
+
+        AiEvalResult res = client.evaluate(1L, "Lab 1", "class A {}");
+        assertThat(res.score()).isEqualTo(85);
+        assertThat(res.status()).isEqualTo("GRADED");
+        server.verify();
     }
 }

@@ -1,7 +1,7 @@
 package com.learnknow.auth.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.learnknow.auth.dto.ErrorResponse;
+import com.learnknow.common.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

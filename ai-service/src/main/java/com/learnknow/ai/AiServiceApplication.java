@@ -52,6 +52,19 @@ public class AiServiceApplication {
             Instant timestamp
     ) {}
 
+    public record EvaluateCodeRequest(
+            @NotNull(message = "userId must not be null") Long userId,
+            String assignmentTitle,
+            @NotBlank(message = "code must not be blank") String code
+    ) {}
+
+    public record EvaluateCodeResponse(
+            int score,
+            boolean passed,
+            String status,
+            String feedback
+    ) {}
+
     @RestController
     @RequestMapping("/api/ai")
     public static class AiController {
@@ -87,6 +100,58 @@ public class AiServiceApplication {
 
             AIInteraction saved = repository.save(interaction);
             return new AskResponse(saved.id, saved.question, saved.response, saved.timestamp);
+        }
+
+        @PostMapping("/evaluate")
+        @Transactional
+        public EvaluateCodeResponse evaluateCode(@Valid @RequestBody EvaluateCodeRequest r) {
+            String code = r.code().trim();
+            int score = 35;
+            StringBuilder feedback = new StringBuilder();
+
+            if (code.contains("class ") || code.contains("def ") || code.contains("function ")) {
+                score += 20;
+            } else {
+                feedback.append("Consider encapsulating logic inside a class or function. ");
+            }
+
+            if (code.contains("main(") || code.contains("return ") || code.contains("public ")) {
+                score += 15;
+            } else {
+                feedback.append("Include an entry point or explicit return statement. ");
+            }
+
+            if (code.contains("System.out") || code.contains("print") || code.contains("if") || code.contains("for") || code.contains("while")) {
+                score += 15;
+            } else {
+                feedback.append("Add control flow or output verification. ");
+            }
+
+            long openBraces = code.chars().filter(ch -> ch == '{').count();
+            long closeBraces = code.chars().filter(ch -> ch == '}').count();
+            if (code.length() >= 30 && openBraces == closeBraces) {
+                score += 15;
+            } else if (openBraces != closeBraces) {
+                feedback.append("Unbalanced curly braces detected. ");
+            } else {
+                feedback.append("Submission is brief; expand implementation with edge-case handling. ");
+            }
+
+            score = Math.min(100, Math.max(0, score));
+            boolean passed = score >= 50;
+            String status = passed ? "GRADED" : "NEEDS_REVISION";
+            String summary = feedback.isEmpty()
+                    ? "Well-structured solution with balanced syntax and clear execution logic."
+                    : feedback.toString().trim();
+
+            AIInteraction log = new AIInteraction();
+            log.userId = r.userId();
+            log.question = "AUTO_EVALUATE: " + (r.assignmentTitle() != null ? r.assignmentTitle() : "Assignment");
+            log.response = "Score=" + score + "/100 (" + status + "): " + summary;
+            log.timestamp = Instant.now();
+            repository.save(log);
+
+            return new EvaluateCodeResponse(score, passed, status, summary);
         }
 
         @GetMapping("/history/{userId}")

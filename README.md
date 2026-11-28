@@ -12,7 +12,7 @@ LEARNKNOW is an enterprise-grade, Spring Boot 3 & Spring Cloud distributed micro
 | **1. Microservice Implementation, Service Discovery & Configuration** | **10/10** | 8 modular Spring Boot services with dedicated POMs, independent application properties, dynamic Eureka discovery (`lb://`), environment variable overrides with sensible defaults (`${DB_USERNAME:postgres}`). |
 | **2. JWT Authentication & Security** | **10/10** | BCrypt password hashing, stateless HMAC-SHA256 JWT issuance, downstream identity propagation via `X-User-Id`/`X-User-Role`, strict RBAC (Students prevented from modifying courses/assignments with HTTP 403), gateway CORS support, and standard JSON error responses (401, 403). |
 | **3. API Gateway & Service Integration** | **10/10** | Single entry point (`http://localhost:8080`), reactive Netty Gateway with load-balanced `lb://` routing, global JWT filter, Eureka load-balanced inter-service calls (`ACCESS-SERVICE` → `COURSE-SERVICE`, `ASSIGNMENT-SERVICE` → `ACCESS-SERVICE`), and custom exception handlers translating 400/401/403/404/405/409/503 errors to structured JSON. |
-| **4. Testing, Validation & Demonstration** | **10/10** | 67 automated unit, integration, and contract tests using JUnit 5, AssertJ, and Spring Boot Test (100% pass rate), hermetic in-memory H2 test execution, end-to-end bash demo script (`run_viva_demo.sh`), and v2.1 Postman collection (`LEARNKNOW_Review2.postman_collection.json`). |
+| **4. Testing, Validation & Demonstration** | **10/10** | 75 automated unit, integration, and contract tests using JUnit 5, AssertJ, and Spring Boot Test (100% pass rate), hermetic in-memory H2 test execution, end-to-end bash demo script (`run_viva_demo.sh`), and Postman collections (`LEARNKNOW_Review2.postman_collection.json` & `LEARNKNOW_Review3.postman_collection.json`). |
 | **5. Documentation & Presentation Readiness** | **10/10** | Clear architecture diagrams, port directory, startup sequence, detailed API spec, complete viva demo runbook, and Postman guide. |
 
 ---
@@ -67,7 +67,8 @@ flowchart TD
 | **Access Service** | `ACCESS-SERVICE` | `8083` | `/api/access/**` | `knowhub_access` | User course enrollments and access validation |
 | **Assignment Service**| `ASSIGNMENT-SERVICE` | `8084` | `/api/assignments/**` | `knowhub_assignment` | Assignment authoring and student code submission tracking |
 | **Usage Service** | `USAGE-SERVICE` | `8085` | `/api/usage/**` | `knowhub_usage` | Learning history logging and module progress metrics (0-100%) |
-| **AI Service** | `AI-SERVICE` | `8086` | `/api/ai/**` | `knowhub_ai` | Context-aware programming doubt resolution and audit log |
+| **AI Service** | `AI-SERVICE` | `8086` | `/api/ai/**` | `knowhub_ai` | Context-aware programming doubt resolution, AI code evaluation & audit log |
+| **Certificate Service** | `CERTIFICATE-SERVICE` | `8087` | `/api/certificates/**` | `knowhub_certificate` | Cross-service course completion verification & public certificate verification |
 
 ---
 
@@ -190,6 +191,10 @@ All requests route through the API Gateway at `http://localhost:8080`.
 | `POST` | `/api/usage/progress` | Authenticated | Record course progress (0.0% - 100.0%) |
 | `GET` | `/api/usage/progress/{userId}/{courseId}` | Authenticated | Fetch course completion progress |
 | `POST` | `/api/ai/ask` | Authenticated | Query AI programming doubt assistant |
+| `POST` | `/api/ai/evaluate` | Authenticated | AI auto-evaluation & scoring for submitted code |
+| `POST` | `/api/certificates/issue` | Authenticated | Issue verifiable certificate (requires 100% progress across services) |
+| `GET` | `/api/certificates/verify/{code}` | Public | Publicly verify a certificate code without login |
+| `GET` | `/api/certificates/user/{userId}` | Authenticated | List certificates earned by a user |
 
 ---
 
@@ -212,11 +217,31 @@ mvn clean test
 - **`ai-service`** (7 tests): NullPointerException query, recursion query, REST API query, generic doubt query, blank/null validation (400), get/delete AI history.
 - **`eureka-server`** (1 test): Spring context and registry lifecycle verification.
 
-**Result:** `BUILD SUCCESS` — 67 tests, 0 failures, 0 errors.
+**Result:** `BUILD SUCCESS` — 75 tests, 0 failures, 0 errors (across 11 modules including `common-lib` & `certificate-service`).
 
 ---
 
-## 9. Live Viva Demonstration Guide
+## 9. Review 3: Docker & Azure Cloud Deployment (IaC)
+
+### Option A: Run Full Stack via Docker Compose
+```bash
+docker compose up -d --build
+```
+This launches PostgreSQL 17 (auto-creating all 7 `knowhub_*` databases via [init-databases.sql](docker/postgres/init-databases.sql)), `eureka-server` (`8761`), all 7 backend microservices (`8081`–`8087`), and `api-gateway` (`8080`).
+
+### Option B: Provision & Deploy on Azure with Terraform
+The [terraform/](terraform/main.tf) configuration provisions an Azure Resource Group, VNet, Subnet, Static Public IP, NSG (`22`, `8080`, `8761`), and Ubuntu 24.04 VM bootstrapped with Docker Compose via [cloud-init.sh](terraform/cloud-init.sh):
+```bash
+cd terraform
+terraform init
+terraform plan
+terraform apply
+```
+After `terraform apply`, use the printed `api_gateway_url` and `eureka_dashboard_url` outputs for remote Postman & browser verification.
+
+---
+
+## 10. Live Viva Demonstration Guide
 
 A pre-configured automated demonstration script is provided:
 ```bash

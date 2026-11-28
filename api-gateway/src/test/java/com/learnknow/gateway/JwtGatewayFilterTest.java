@@ -263,4 +263,29 @@ public class JwtGatewayFilterTest {
         filter.filter(exchange, chain).block();
         assertThat(chainCalled.get()).isTrue();
     }
+
+    @Test
+    void testPublicCertificateVerifyPassesWithoutTokenAndDeleteIsForbiddenForStudent() {
+        MockServerHttpRequest verifyReq = MockServerHttpRequest.get("/api/certificates/verify/LK-CERT-1234ABCD").build();
+        MockServerWebExchange verifyEx = MockServerWebExchange.from(verifyReq);
+        AtomicBoolean verifyCalled = new AtomicBoolean(false);
+        filter.filter(verifyEx, ex -> {
+            verifyCalled.set(true);
+            return Mono.empty();
+        }).block();
+        assertThat(verifyCalled.get()).isTrue();
+
+        String studentToken = createToken(5L, "student@example.com", "STUDENT", 60000);
+        MockServerHttpRequest delReq = MockServerHttpRequest.method(HttpMethod.DELETE, "/api/certificates/1")
+                .header("Authorization", "Bearer " + studentToken)
+                .build();
+        MockServerWebExchange delEx = MockServerWebExchange.from(delReq);
+        AtomicBoolean delCalled = new AtomicBoolean(false);
+        filter.filter(delEx, ex -> {
+            delCalled.set(true);
+            return Mono.empty();
+        }).block();
+        assertThat(delCalled.get()).isFalse();
+        assertThat(delEx.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
 }

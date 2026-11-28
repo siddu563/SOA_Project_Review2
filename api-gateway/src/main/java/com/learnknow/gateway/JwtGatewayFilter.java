@@ -111,6 +111,7 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
     private boolean isPublicPath(String path) {
         return path.equals("/api/auth/register")
                 || path.equals("/api/auth/login")
+                || path.startsWith("/api/certificates/verify/")
                 || path.startsWith("/actuator")
                 || path.equals("/")
                 || path.equals("/favicon.ico");
@@ -139,6 +140,11 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             return true;
         }
         if (path.startsWith("/api/auth/users/") && HttpMethod.DELETE.equals(method)) {
+            return true;
+        }
+
+        // Certificate revocation requires ADMIN/INSTRUCTOR
+        if (path.startsWith("/api/certificates/") && HttpMethod.DELETE.equals(method)) {
             return true;
         }
 

@@ -2,6 +2,7 @@ package com.learnknow.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnknow.ai.AiServiceApplication.AskRequest;
+import com.learnknow.ai.AiServiceApplication.EvaluateCodeRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -126,5 +127,23 @@ public class AiServiceTest {
                 .andExpect(status().isNoContent());
 
         assertThat(repository.findByUserIdOrderByTimestampDesc(99L)).isEmpty();
+    }
+
+    @Test
+    void testEvaluateCodeReturnsScoreAndFeedback() throws Exception {
+        EvaluateCodeRequest req = new EvaluateCodeRequest(
+                10L,
+                "Lab 1",
+                "public class Solution { public static void main(String[] args) { System.out.println(\"Hello\"); } }"
+        );
+
+        mockMvc.perform(post("/api/ai/evaluate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.score", greaterThanOrEqualTo(80)))
+                .andExpect(jsonPath("$.passed", is(true)))
+                .andExpect(jsonPath("$.status", is("GRADED")))
+                .andExpect(jsonPath("$.feedback", not(emptyString())));
     }
 }

@@ -11,6 +11,7 @@
         <spring-cloud.version>2024.0.1</spring-cloud.version>
     </properties>
     <modules>
+        <module>common-lib</module>
         <module>eureka-server</module>
         <module>api-gateway</module>
         <module>auth-service</module>
@@ -19,6 +20,7 @@
         <module>assignment-service</module>
         <module>usage-service</module>
         <module>ai-service</module>
+        <module>certificate-service</module>
     </modules>
     <dependencyManagement>
         <dependencies>

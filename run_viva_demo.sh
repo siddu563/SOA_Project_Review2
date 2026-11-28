@@ -246,6 +246,29 @@ AI_RESP3=$(curl -s -X POST "${BASE_URL}/api/ai/ask" \
 echo -e "AI Response: ${AI_RESP3}"
 
 echo ""
+echo -e "${BLUE}>>> STEP 9: Course Completion Certificate & Public Verification (Review 3)${NC}"
+echo -e "Updating student progress to 100.0% to unlock certificate..."
+PROGRESS_100=$(curl -s -X POST "${BASE_URL}/api/usage/progress" \
+    -H "Authorization: Bearer ${STUDENT_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -d "{\"userId\": ${STUDENT_ID}, \"courseId\": ${COURSE_ID}, \"moduleId\": 1, \"completionPercent\": 100.0}")
+echo -e "Progress 100%: ${PROGRESS_100}"
+
+CERT_RESP=$(curl -s -X POST "${BASE_URL}/api/certificates/issue" \
+    -H "Authorization: Bearer ${STUDENT_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -d "{\"userId\": ${STUDENT_ID}, \"courseId\": ${COURSE_ID}}")
+echo -e "Issued Certificate: ${CERT_RESP}"
+CERT_CODE=$(echo "${CERT_RESP}" | grep -o '"certificateCode":"[^"]*' | cut -d'"' -f4)
+
+if [ -n "${CERT_CODE}" ]; then
+    echo -e "Public Verification (No JWT Required) for ${CERT_CODE}..."
+    VERIFY_RESP=$(curl -s -X GET "${BASE_URL}/api/certificates/verify/${CERT_CODE}")
+    echo -e "Verify Response: ${VERIFY_RESP}"
+    echo "${VERIFY_RESP}" | grep -q '"valid":true' && echo -e "${GREEN}[PASSED] Certificate publicly verified!${NC}"
+fi
+
+echo ""
 echo -e "${GREEN}======================================================================${NC}"
 echo -e "${GREEN}       DEMO COMPLETED SUCCESSFULLY! ALL RUBRIC WORKFLOWS VERIFIED!    ${NC}"
 echo -e "${GREEN}======================================================================${NC}"

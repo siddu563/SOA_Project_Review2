@@ -2,6 +2,7 @@ package com.learnknow.assignment;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.learnknow.assignment.client.AccessVerificationClient;
+import com.learnknow.assignment.client.AiEvaluationClient;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -79,6 +80,11 @@ public class AssignmentServiceApplication {
 
         public String status = "SUBMITTED";
 
+        public Integer score;
+
+        @Column(columnDefinition = "TEXT")
+        public String feedback;
+
         public Instant submittedAt = Instant.now();
     }
 
@@ -100,14 +106,17 @@ public class AssignmentServiceApplication {
         private final AssignmentRepository assignmentRepository;
         private final SubmissionRepository submissionRepository;
         private final AccessVerificationClient accessClient;
+        private final AiEvaluationClient aiEvaluationClient;
 
         public AssignmentController(
                 AssignmentRepository assignmentRepository,
                 SubmissionRepository submissionRepository,
-                AccessVerificationClient accessClient) {
+                AccessVerificationClient accessClient,
+                AiEvaluationClient aiEvaluationClient) {
             this.assignmentRepository = assignmentRepository;
             this.submissionRepository = submissionRepository;
             this.accessClient = accessClient;
+            this.aiEvaluationClient = aiEvaluationClient;
         }
 
         @GetMapping
@@ -169,13 +178,19 @@ public class AssignmentServiceApplication {
                 @Valid @RequestBody SubmitRequest r) {
             Assignment assignment = getById(assignmentId);
             accessClient.verifyEnrolled(r.userId(), assignment.courseId);
+
+            AiEvaluationClient.AiEvalResult eval = aiEvaluationClient.evaluate(
+                    r.userId(), assignment.title, r.code().trim());
+
             Submission s = submissionRepository.findByAssignmentIdAndUserId(assignmentId, r.userId())
                     .orElseGet(Submission::new);
             s.assignment = assignment;
             s.assignmentId = assignmentId;
             s.userId = r.userId();
             s.code = r.code().trim();
-            s.status = "SUBMITTED";
+            s.status = eval != null && eval.status() != null ? eval.status() : "SUBMITTED";
+            s.score = eval != null ? eval.score() : null;
+            s.feedback = eval != null ? eval.feedback() : null;
             s.submittedAt = Instant.now();
             return submissionRepository.save(s);
         }

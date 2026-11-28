@@ -1,6 +1,7 @@
-package com.learnknow.assignment.dto;
+package com.learnknow.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.Instant;
 import java.util.List;
 

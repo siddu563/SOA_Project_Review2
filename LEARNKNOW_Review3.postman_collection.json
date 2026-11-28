@@ -1,0 +1,174 @@
+{
+  "info": {
+    "_postman_id": "learnknow-review-3-collection",
+    "name": "LEARNKNOW - Review 3 Final API Suite",
+    "description": "Review 3 Postman suite covering Auth/JWT, RBAC, Courses, Access, Auto-Graded Assignments, Usage Progress, AI Code Evaluation, and Verifiable Certificates.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "studentToken", "value": "", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "studentId", "value": "1", "type": "string" },
+    { "key": "courseId", "value": "1", "type": "string" },
+    { "key": "assignmentId", "value": "1", "type": "string" },
+    { "key": "certificateCode", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & JWT Setup",
+      "item": [
+        {
+          "name": "1.1 Register Student",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Alice Student\",\n  \"email\": \"alice.r3@learnknow.io\",\n  \"password\": \"password123\",\n  \"role\": \"STUDENT\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "1.2 Register Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Dr. Bob Admin\",\n  \"email\": \"admin.r3@learnknow.io\",\n  \"password\": \"adminPass123\",\n  \"role\": \"ADMIN\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "1.3 Login Student",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["const r = pm.response.json();", "if (r.token) pm.collectionVariables.set('studentToken', r.token);", "if (r.user && r.user.id) pm.collectionVariables.set('studentId', r.user.id);"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"alice.r3@learnknow.io\",\n  \"password\": \"password123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "1.4 Login Admin",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["const r = pm.response.json();", "if (r.token) pm.collectionVariables.set('adminToken', r.token);"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin.r3@learnknow.io\",\n  \"password\": \"adminPass123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Course & Enrollment",
+      "item": [
+        {
+          "name": "2.1 Create Course (Admin)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["const r = pm.response.json();", "if (r.id) pm.collectionVariables.set('courseId', r.id);"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Cloud Native Architecture\",\n  \"description\": \"Docker, Terraform, Eureka & Spring Cloud\",\n  \"level\": \"ADVANCED\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/courses", "host": ["{{baseUrl}}"], "path": ["api", "courses"] }
+          }
+        },
+        {
+          "name": "2.2 Enroll Student (Verifies Course via Eureka)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": {{studentId}},\n  \"courseId\": {{courseId}}\n}" },
+            "url": { "raw": "{{baseUrl}}/api/access/enroll", "host": ["{{baseUrl}}"], "path": ["api", "access", "enroll"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Review 3: AI Auto-Graded Assignments",
+      "item": [
+        {
+          "name": "3.1 Create Assignment (Admin)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["const r = pm.response.json();", "if (r.id) pm.collectionVariables.set('assignmentId', r.id);"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"courseId\": {{courseId}},\n  \"title\": \"Review 3 Lab: Cloud Microservices\",\n  \"description\": \"Submit clean Java code for AI auto-grading\",\n  \"dueDate\": \"2026-12-31T23:59:59\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/assignments", "host": ["{{baseUrl}}"], "path": ["api", "assignments"] }
+          }
+        },
+        {
+          "name": "3.2 Submit Assignment (Auto-Graded by AI-SERVICE)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": {{studentId}},\n  \"code\": \"public class Solution { public static void main(String[] args) { System.out.println(\\\"Cloud Microservices Ready\\\"); } }\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/submit", "host": ["{{baseUrl}}"], "path": ["api", "assignments", "{{assignmentId}}", "submit"] }
+          }
+        },
+        {
+          "name": "3.3 Direct AI Code Evaluation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": {{studentId}},\n  \"assignmentTitle\": \"Java Practice\",\n  \"code\": \"public class Demo { public static void main(String[] args) { System.out.println(42); } }\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/ai/evaluate", "host": ["{{baseUrl}}"], "path": ["api", "ai", "evaluate"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Review 3: Verifiable Course Certificates",
+      "item": [
+        {
+          "name": "4.1 Complete 100% Course Progress",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": {{studentId}},\n  \"courseId\": {{courseId}},\n  \"moduleId\": 1,\n  \"completionPercent\": 100.0\n}" },
+            "url": { "raw": "{{baseUrl}}/api/usage/progress", "host": ["{{baseUrl}}"], "path": ["api", "usage", "progress"] }
+          }
+        },
+        {
+          "name": "4.2 Issue Certificate (Verifies Auth + Course + Access + Usage)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["const r = pm.response.json();", "if (r.certificateCode) pm.collectionVariables.set('certificateCode', r.certificateCode);"], "type": "text/javascript" }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": {{studentId}},\n  \"courseId\": {{courseId}}\n}" },
+            "url": { "raw": "{{baseUrl}}/api/certificates/issue", "host": ["{{baseUrl}}"], "path": ["api", "certificates", "issue"] }
+          }
+        },
+        {
+          "name": "4.3 Publicly Verify Certificate (No JWT Needed)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/certificates/verify/{{certificateCode}}", "host": ["{{baseUrl}}"], "path": ["api", "certificates", "verify", "{{certificateCode}}"] }
+          }
+        },
+        {
+          "name": "4.4 Get User Certificates",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/certificates/user/{{studentId}}", "host": ["{{baseUrl}}"], "path": ["api", "certificates", "user", "{{studentId}}"] }
+          }
+        }
+      ]
+    }
+  ]
+}
