@@ -30,6 +30,16 @@
       "key": "assignmentId",
       "value": "1",
       "type": "string"
+    },
+    {
+      "key": "studentId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "moduleId",
+      "value": "1",
+      "type": "string"
     }
   ],
   "item": [
@@ -83,6 +93,10 @@
                   "if (res.token) {",
                   "    pm.collectionVariables.set('studentToken', res.token);",
                   "    pm.environment.set('studentToken', res.token);",
+                  "}",
+                  "if (res.user && res.user.id) {",
+                  "    pm.collectionVariables.set('studentId', res.user.id);",
+                  "    pm.environment.set('studentId', res.user.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -164,9 +178,9 @@
               { "key": "Authorization", "value": "Bearer {{studentToken}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/users/1",
+              "raw": "{{baseUrl}}/api/auth/users/{{studentId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "users", "1"]
+              "path": ["api", "auth", "users", "{{studentId}}"]
             }
           }
         }
@@ -303,6 +317,21 @@
         },
         {
           "name": "3.4 Add Module to Course (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.id) {",
+                  "    pm.collectionVariables.set('moduleId', res.id);",
+                  "    pm.environment.set('moduleId', res.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -333,9 +362,9 @@
               "raw": "{\n  \"title\": \"Spring Cloud Architecture Cheatsheet\",\n  \"resourceType\": \"DOCUMENT\",\n  \"contentUrl\": \"https://docs.learnknow.io/spring-cloud-cheatsheet.pdf\",\n  \"accessLevel\": \"ENROLLED\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/courses/modules/1/resources",
+              "raw": "{{baseUrl}}/api/courses/modules/{{moduleId}}/resources",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "courses", "modules", "1", "resources"]
+              "path": ["api", "courses", "modules", "{{moduleId}}", "resources"]
             }
           }
         }
@@ -352,9 +381,9 @@
               { "key": "Authorization", "value": "Bearer {{studentToken}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/access/check/1/{{courseId}}",
+              "raw": "{{baseUrl}}/api/access/check/{{studentId}}/{{courseId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "access", "check", "1", "{{courseId}}"]
+              "path": ["api", "access", "check", "{{studentId}}", "{{courseId}}"]
             }
           }
         },
@@ -368,7 +397,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"courseId\": {{courseId}}\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"courseId\": {{courseId}}\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/access/enroll",
@@ -385,9 +414,9 @@
               { "key": "Authorization", "value": "Bearer {{studentToken}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/access/check/1/{{courseId}}",
+              "raw": "{{baseUrl}}/api/access/check/{{studentId}}/{{courseId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "access", "check", "1", "{{courseId}}"]
+              "path": ["api", "access", "check", "{{studentId}}", "{{courseId}}"]
             }
           }
         },
@@ -401,7 +430,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"courseId\": {{courseId}}\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"courseId\": {{courseId}}\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/access/validate",
@@ -473,7 +502,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"code\": \"public class Solution { public static void main(String[] args) { System.out.println(\\\"Review 2 Complete\\\"); } }\"\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"code\": \"public class Solution { public static void main(String[] args) { System.out.println(\\\"Review 2 Complete\\\"); } }\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/submit",
@@ -490,9 +519,9 @@
               { "key": "Authorization", "value": "Bearer {{studentToken}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/submissions/1",
+              "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/submissions/{{studentId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "assignments", "{{assignmentId}}", "submissions", "1"]
+              "path": ["api", "assignments", "{{assignmentId}}", "submissions", "{{studentId}}"]
             }
           }
         }
@@ -511,7 +540,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"resourceId\": 1,\n  \"action\": \"COMPLETED_VIDEO\"\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"resourceId\": 1,\n  \"action\": \"COMPLETED_VIDEO\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/usage/activity",
@@ -528,9 +557,9 @@
               { "key": "Authorization", "value": "Bearer {{studentToken}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/usage/history/1",
+              "raw": "{{baseUrl}}/api/usage/history/{{studentId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "usage", "history", "1"]
+              "path": ["api", "usage", "history", "{{studentId}}"]
             }
           }
         },
@@ -544,7 +573,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"courseId\": {{courseId}},\n  \"moduleId\": 1,\n  \"completionPercent\": 75.0\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"courseId\": {{courseId}},\n  \"moduleId\": {{moduleId}},\n  \"completionPercent\": 75.0\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/usage/progress",
@@ -563,7 +592,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"courseId\": {{courseId}},\n  \"moduleId\": 1,\n  \"completionPercent\": 150.0\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"courseId\": {{courseId}},\n  \"moduleId\": {{moduleId}},\n  \"completionPercent\": 150.0\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/usage/progress",
@@ -580,9 +609,9 @@
               { "key": "Authorization", "value": "Bearer {{studentToken}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/usage/progress/1/{{courseId}}",
+              "raw": "{{baseUrl}}/api/usage/progress/{{studentId}}/{{courseId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "usage", "progress", "1", "{{courseId}}"]
+              "path": ["api", "usage", "progress", "{{studentId}}", "{{courseId}}"]
             }
           }
         }
@@ -601,7 +630,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"question\": \"How do I fix a Java NullPointerException in my microservice?\"\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"question\": \"How do I fix a Java NullPointerException in my microservice?\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/ai/ask",
@@ -620,7 +649,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"question\": \"Explain the base case in recursion\"\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"question\": \"Explain the base case in recursion\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/ai/ask",
@@ -639,7 +668,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": 1,\n  \"question\": \"What are the REST API guidelines for HTTP status codes?\"\n}"
+              "raw": "{\n  \"userId\": {{studentId}},\n  \"question\": \"What are the REST API guidelines for HTTP status codes?\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/ai/ask",

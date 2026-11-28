@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
@@ -90,6 +91,7 @@ public class UsageServiceApplication {
 
         @PostMapping("/activity")
         @ResponseStatus(HttpStatus.CREATED)
+        @Transactional
         public UsageHistory recordActivity(@Valid @RequestBody ActivityRequest r) {
             UsageHistory x = new UsageHistory();
             x.userId = r.userId();
@@ -100,11 +102,13 @@ public class UsageServiceApplication {
         }
 
         @GetMapping("/history/{userId}")
+        @Transactional(readOnly = true)
         public List<UsageHistory> getHistory(@PathVariable("userId") Long userId) {
             return historyRepository.findByUserIdOrderByTimestampDesc(userId);
         }
 
         @PostMapping("/progress")
+        @Transactional
         public Progress recordProgress(@Valid @RequestBody ProgressRequest r) {
             if (r.completionPercent() == null || r.completionPercent() < 0.0 || r.completionPercent() > 100.0) {
                 throw new IllegalArgumentException("completionPercent must be between 0 and 100");
@@ -120,12 +124,23 @@ public class UsageServiceApplication {
         }
 
         @GetMapping("/progress/{userId}/{courseId}")
+        @Transactional(readOnly = true)
         public Progress getProgress(
                 @PathVariable("userId") Long userId,
                 @PathVariable("courseId") Long courseId) {
             return progressRepository.findByUserIdAndCourseId(userId, courseId)
                     .orElseThrow(() -> new NoSuchElementException(
                             "Progress not found for userId: " + userId + " and courseId: " + courseId));
+        }
+
+        @DeleteMapping("/progress/{userId}/{courseId}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        @Transactional
+        public void deleteProgress(
+                @PathVariable("userId") Long userId,
+                @PathVariable("courseId") Long courseId) {
+            Progress p = getProgress(userId, courseId);
+            progressRepository.delete(p);
         }
     }
 }

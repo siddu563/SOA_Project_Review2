@@ -6,9 +6,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.NoSuchElementException;
 
 @SpringBootApplication
 public class AiServiceApplication {
@@ -58,6 +62,7 @@ public class AiServiceApplication {
         }
 
         @PostMapping("/ask")
+        @Transactional
         public AskResponse ask(@Valid @RequestBody AskRequest r) {
             String q = r.question() == null ? "" : r.question().trim().toLowerCase();
             String answer;
@@ -82,6 +87,21 @@ public class AiServiceApplication {
 
             AIInteraction saved = repository.save(interaction);
             return new AskResponse(saved.id, saved.question, saved.response, saved.timestamp);
+        }
+
+        @GetMapping("/history/{userId}")
+        @Transactional(readOnly = true)
+        public List<AIInteraction> getHistory(@PathVariable("userId") Long userId) {
+            return repository.findByUserIdOrderByTimestampDesc(userId);
+        }
+
+        @DeleteMapping("/history/{id}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        @Transactional
+        public void deleteInteraction(@PathVariable("id") Long id) {
+            AIInteraction interaction = repository.findById(id)
+                    .orElseThrow(() -> new NoSuchElementException("AI interaction not found with id: " + id));
+            repository.delete(interaction);
         }
     }
 }

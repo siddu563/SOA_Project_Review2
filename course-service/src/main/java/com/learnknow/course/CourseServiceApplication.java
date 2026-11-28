@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -55,11 +56,21 @@ public class CourseServiceApplication {
         }
 
         @GetMapping
-        public List<Course> all() {
+        @Transactional(readOnly = true)
+        public List<Course> all(
+                @RequestParam(value = "level", required = false) String level,
+                @RequestParam(value = "q", required = false) String query) {
+            if (level != null && !level.isBlank()) {
+                return courses.findByLevelIgnoreCase(level.trim());
+            }
+            if (query != null && !query.isBlank()) {
+                return courses.findByTitleContainingIgnoreCase(query.trim());
+            }
             return courses.findAll();
         }
 
         @GetMapping("/{id}")
+        @Transactional(readOnly = true)
         public Course one(@PathVariable("id") Long id) {
             return courses.findById(id)
                     .orElseThrow(() -> new NoSuchElementException("Course not found with id: " + id));
@@ -67,64 +78,126 @@ public class CourseServiceApplication {
 
         @PostMapping
         @ResponseStatus(HttpStatus.CREATED)
+        @Transactional
         public Course create(@Valid @RequestBody CourseRequest r) {
             Course c = new Course();
             c.title = r.title().trim();
             c.description = r.description();
-            c.level = (r.level() == null || r.level().isBlank()) ? "BEGINNER" : r.level().toUpperCase();
+            c.level = (r.level() == null || r.level().isBlank()) ? "BEGINNER" : r.level().trim().toUpperCase();
             return courses.save(c);
         }
 
         @PutMapping("/{id}")
+        @Transactional
         public Course update(@PathVariable("id") Long id, @Valid @RequestBody CourseRequest r) {
             Course c = one(id);
             c.title = r.title().trim();
             c.description = r.description();
             if (r.level() != null && !r.level().isBlank()) {
-                c.level = r.level().toUpperCase();
+                c.level = r.level().trim().toUpperCase();
             }
             return courses.save(c);
         }
 
         @DeleteMapping("/{id}")
         @ResponseStatus(HttpStatus.NO_CONTENT)
+        @Transactional
         public void delete(@PathVariable("id") Long id) {
             Course c = one(id);
             courses.delete(c);
         }
 
         @GetMapping("/{courseId}/modules")
+        @Transactional(readOnly = true)
         public List<Module> getModules(@PathVariable("courseId") Long courseId) {
-            one(courseId); // ensure course exists
+            one(courseId);
             return modules.findByCourseIdOrderBySequenceNo(courseId);
         }
 
         @PostMapping("/{courseId}/modules")
         @ResponseStatus(HttpStatus.CREATED)
+        @Transactional
         public Module addModule(@PathVariable("courseId") Long courseId, @Valid @RequestBody ModuleRequest r) {
-            one(courseId); // ensure course exists
+            Course course = one(courseId);
             Module m = new Module();
-            m.courseId = courseId;
+            m.course = course;
+            m.courseId = course.id;
             m.title = r.title().trim();
             m.sequenceNo = r.sequenceNo() != null ? r.sequenceNo() : 1;
             return modules.save(m);
         }
 
+        @PutMapping("/modules/{moduleId}")
+        @Transactional
+        public Module updateModule(@PathVariable("moduleId") Long moduleId, @Valid @RequestBody ModuleRequest r) {
+            Module m = modules.findById(moduleId)
+                    .orElseThrow(() -> new NoSuchElementException("Module not found with id: " + moduleId));
+            m.title = r.title().trim();
+            if (r.sequenceNo() != null) {
+                m.sequenceNo = r.sequenceNo();
+            }
+            return modules.save(m);
+        }
+
+        @DeleteMapping("/modules/{moduleId}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        @Transactional
+        public void deleteModule(@PathVariable("moduleId") Long moduleId) {
+            Module m = modules.findById(moduleId)
+                    .orElseThrow(() -> new NoSuchElementException("Module not found with id: " + moduleId));
+            modules.delete(m);
+        }
+
         @GetMapping("/modules/{moduleId}/resources")
+        @Transactional(readOnly = true)
         public List<Resource> getResources(@PathVariable("moduleId") Long moduleId) {
+            if (!modules.existsById(moduleId)) {
+                throw new NoSuchElementException("Module not found with id: " + moduleId);
+            }
             return resources.findByModuleId(moduleId);
         }
 
         @PostMapping("/modules/{moduleId}/resources")
         @ResponseStatus(HttpStatus.CREATED)
+        @Transactional
         public Resource addResource(@PathVariable("moduleId") Long moduleId, @Valid @RequestBody ResourceRequest r) {
+            Module module = modules.findById(moduleId)
+                    .orElseThrow(() -> new NoSuchElementException("Module not found with id: " + moduleId));
             Resource res = new Resource();
-            res.moduleId = moduleId;
+            res.module = module;
+            res.moduleId = module.id;
             res.title = r.title().trim();
-            res.resourceType = (r.resourceType() == null || r.resourceType().isBlank()) ? "VIDEO" : r.resourceType().toUpperCase();
+            res.resourceType = (r.resourceType() == null || r.resourceType().isBlank()) ? "VIDEO" : r.resourceType().trim().toUpperCase();
             res.contentUrl = r.contentUrl();
-            res.accessLevel = (r.accessLevel() == null || r.accessLevel().isBlank()) ? "ENROLLED" : r.accessLevel().toUpperCase();
+            res.accessLevel = (r.accessLevel() == null || r.accessLevel().isBlank()) ? "ENROLLED" : r.accessLevel().trim().toUpperCase();
             return resources.save(res);
+        }
+
+        @PutMapping("/resources/{resourceId}")
+        @Transactional
+        public Resource updateResource(@PathVariable("resourceId") Long resourceId, @Valid @RequestBody ResourceRequest r) {
+            Resource res = resources.findById(resourceId)
+                    .orElseThrow(() -> new NoSuchElementException("Resource not found with id: " + resourceId));
+            res.title = r.title().trim();
+            if (r.resourceType() != null && !r.resourceType().isBlank()) {
+                res.resourceType = r.resourceType().trim().toUpperCase();
+            }
+            if (r.contentUrl() != null) {
+                res.contentUrl = r.contentUrl();
+            }
+            if (r.accessLevel() != null && !r.accessLevel().isBlank()) {
+                res.accessLevel = r.accessLevel().trim().toUpperCase();
+            }
+            return resources.save(res);
+        }
+
+        @DeleteMapping("/resources/{resourceId}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        @Transactional
+        public void deleteResource(@PathVariable("resourceId") Long resourceId) {
+            Resource res = resources.findById(resourceId)
+                    .orElseThrow(() -> new NoSuchElementException("Resource not found with id: " + resourceId));
+            resources.delete(res);
         }
     }
 }

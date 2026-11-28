@@ -38,8 +38,8 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
         String path = request.getPath().value();
         HttpMethod method = request.getMethod();
 
-        // 1. Whitelist public endpoints
-        if (isPublicPath(path)) {
+        // 1. Whitelist public endpoints and CORS preflight requests
+        if (HttpMethod.OPTIONS.equals(method) || isPublicPath(path)) {
             return chain.filter(exchange);
         }
 
@@ -96,11 +96,13 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             }
         }
 
-        // 5. Mutate request headers with caller identity for downstream microservices
+        // 5. Overwrite identity headers so clients cannot spoof caller identity downstream
         ServerHttpRequest mutatedRequest = request.mutate()
-                .header("X-User-Id", userId)
-                .header("X-User-Email", email)
-                .header("X-User-Role", role)
+                .headers(headers -> {
+                    headers.set("X-User-Id", userId);
+                    headers.set("X-User-Email", email);
+                    headers.set("X-User-Role", role);
+                })
                 .build();
 
         return chain.filter(exchange.mutate().request(mutatedRequest).build());
@@ -122,8 +124,21 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             }
         }
 
-        // Assignment creation: POST /api/assignments (not submit)
+        // Assignment management: creating, updating, or deleting assignments requires ADMIN/INSTRUCTOR (submissions are allowed for STUDENT)
         if (path.equals("/api/assignments") && HttpMethod.POST.equals(method)) {
+            return true;
+        }
+        if (path.startsWith("/api/assignments/")
+                && !path.endsWith("/submit")
+                && (HttpMethod.PUT.equals(method) || HttpMethod.DELETE.equals(method))) {
+            return true;
+        }
+
+        // User directory listing & deletion require ADMIN/INSTRUCTOR
+        if (path.equals("/api/auth/users") && HttpMethod.GET.equals(method)) {
+            return true;
+        }
+        if (path.startsWith("/api/auth/users/") && HttpMethod.DELETE.equals(method)) {
             return true;
         }
 

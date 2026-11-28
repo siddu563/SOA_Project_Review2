@@ -19,6 +19,7 @@ import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class JwtGatewayFilterTest {
@@ -204,5 +205,62 @@ public class JwtGatewayFilterTest {
 
         filter.filter(exchange, chain).block();
         assertTrue(chainCalled.get(), "Student submitting assignment must be allowed");
+    }
+
+    @Test
+    void testCorsOptionsPreflightPassesThroughWithoutToken() {
+        MockServerHttpRequest request = MockServerHttpRequest.method(HttpMethod.OPTIONS, "/api/courses").build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        GatewayFilterChain chain = ex -> {
+            chainCalled.set(true);
+            return Mono.empty();
+        };
+
+        filter.filter(exchange, chain).block();
+        assertTrue(chainCalled.get(), "CORS preflight OPTIONS must pass through without token");
+    }
+
+    @Test
+    void testStudentUpdatingOrDeletingAssignmentIsForbidden403() {
+        String studentToken = createToken(5L, "student@example.com", "STUDENT", 60000);
+        MockServerHttpRequest putReq = MockServerHttpRequest.method(HttpMethod.PUT, "/api/assignments/1")
+                .header("Authorization", "Bearer " + studentToken)
+                .build();
+        MockServerWebExchange putExchange = MockServerWebExchange.from(putReq);
+
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        GatewayFilterChain chain = ex -> {
+            chainCalled.set(true);
+            return Mono.empty();
+        };
+
+        filter.filter(putExchange, chain).block();
+        assertFalse(chainCalled.get(), "Student must not be allowed to PUT assignment");
+        assertEquals(HttpStatus.FORBIDDEN, putExchange.getResponse().getStatusCode());
+    }
+
+    @Test
+    void testSpoofedIdentityHeadersAreOverwritten() {
+        String studentToken = createToken(42L, "alex@example.com", "STUDENT", 60000);
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/courses")
+                .header("Authorization", "Bearer " + studentToken)
+                .header("X-User-Role", "ADMIN")
+                .header("X-User-Id", "1")
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        GatewayFilterChain chain = ex -> {
+            chainCalled.set(true);
+            assertThat(ex.getRequest().getHeaders().getFirst("X-User-Id")).isEqualTo("42");
+            assertThat(ex.getRequest().getHeaders().getFirst("X-User-Role")).isEqualTo("STUDENT");
+            assertThat(ex.getRequest().getHeaders().get("X-User-Role")).hasSize(1);
+            return Mono.empty();
+        };
+
+        filter.filter(exchange, chain).block();
+        assertThat(chainCalled.get()).isTrue();
     }
 }

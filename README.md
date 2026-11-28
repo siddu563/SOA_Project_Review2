@@ -10,9 +10,9 @@ LEARNKNOW is an enterprise-grade, Spring Boot 3 & Spring Cloud distributed micro
 | Rubric Category | Target | Implementation Summary |
 |---|:---:|---|
 | **1. Microservice Implementation, Service Discovery & Configuration** | **10/10** | 8 modular Spring Boot services with dedicated POMs, independent application properties, dynamic Eureka discovery (`lb://`), environment variable overrides with sensible defaults (`${DB_USERNAME:postgres}`). |
-| **2. JWT Authentication & Security** | **10/10** | BCrypt password hashing, stateless HMAC-SHA256 JWT issuance, downstream identity propagation via `X-User-Id`/`X-User-Role`, strict RBAC (Students prevented from modifying courses/assignments with HTTP 403), standard JSON error responses (401, 403). |
-| **3. API Gateway & Service Integration** | **10/10** | Single entry point (`http://localhost:8080`), reactive Netty Gateway with load-balanced `lb://` routing, global JWT filter, custom reactive exception handler translating 400/401/403/404/503 errors to structured JSON. |
-| **4. Testing, Validation & Demonstration** | **10/10** | 37 automated unit and integration tests across all modules (100% pass rate), hermetic in-memory H2 test execution, end-to-end bash demo script (`run_viva_demo.sh`), and v2.1 Postman collection (`LEARNKNOW_Review2.postman_collection.json`). |
+| **2. JWT Authentication & Security** | **10/10** | BCrypt password hashing, stateless HMAC-SHA256 JWT issuance, downstream identity propagation via `X-User-Id`/`X-User-Role`, strict RBAC (Students prevented from modifying courses/assignments with HTTP 403), gateway CORS support, and standard JSON error responses (401, 403). |
+| **3. API Gateway & Service Integration** | **10/10** | Single entry point (`http://localhost:8080`), reactive Netty Gateway with load-balanced `lb://` routing, global JWT filter, Eureka load-balanced inter-service calls (`ACCESS-SERVICE` → `COURSE-SERVICE`, `ASSIGNMENT-SERVICE` → `ACCESS-SERVICE`), and custom exception handlers translating 400/401/403/404/405/409/503 errors to structured JSON. |
+| **4. Testing, Validation & Demonstration** | **10/10** | 67 automated unit, integration, and contract tests using JUnit 5, AssertJ, and Spring Boot Test (100% pass rate), hermetic in-memory H2 test execution, end-to-end bash demo script (`run_viva_demo.sh`), and v2.1 Postman collection (`LEARNKNOW_Review2.postman_collection.json`). |
 | **5. Documentation & Presentation Readiness** | **10/10** | Clear architecture diagrams, port directory, startup sequence, detailed API spec, complete viva demo runbook, and Postman guide. |
 
 ---
@@ -203,16 +203,16 @@ mvn clean test
 ```
 
 ### Test Coverage Summary:
-- **`auth-service`** (8 tests): Registration, duplicate rejection (400), invalid email/length validation (400), login success (200 + JWT), invalid password rejection (401), non-existent user rejection (401), get user by ID (200), user not found (404).
-- **`api-gateway`** (9 tests): Public path whitelist, missing header rejection (401), malformed token rejection (401), expired token rejection (401), downstream header injection (`X-User-Id`, `X-User-Role`), student creating course forbidden (403), admin creating course allowed, instructor creating assignment allowed, student submitting code allowed.
-- **`course-service`** (9 tests): Create course, blank title validation (400), get all courses, get course by ID, course not found (404), update course, delete course, add/get modules, add/get resources.
-- **`access-service`** (6 tests): Enroll user, null parameter validation (400), check enrolled (true), check unenrolled (false), validate endpoint, get enrollments by user.
-- **`assignment-service`** (7 tests): Create assignment, blank title validation (400), get assignment by ID, non-existent assignment (404), submit assignment, submit to non-existent assignment (404), get submission.
-- **`usage-service`** (7 tests): Record activity, blank action validation (400), get history, record valid progress, record invalid progress (>100% or <0% returns 400), get progress, progress not found (404).
-- **`ai-service`** (6 tests): NullPointerException query, recursion query, REST API query, generic doubt query, blank question validation (400), persistence verification.
+- **`auth-service`** (10 tests): Registration, invalid role rejection (400), duplicate rejection (400), invalid email/length validation (400), login success (200 + JWT), invalid password rejection (401), non-existent user rejection (401), `/api/auth/me`, `/api/auth/users` RBAC, get user by ID (200), user not found (404).
+- **`api-gateway`** (12 tests): Public path whitelist, CORS preflight (`OPTIONS`), missing header rejection (401), malformed token rejection (401), expired token rejection (401), spoofed identity header overwrite, downstream header injection (`X-User-Id`, `X-User-Role`), student creating course/updating assignment forbidden (403), admin/instructor operations allowed, student submitting code allowed.
+- **`course-service`** (10 tests): Create course, blank title validation (400), get all courses, get course by ID, course not found (404), update course, delete course, add/get modules, add/update/delete resources, missing module 404 contract.
+- **`access-service`** (9 tests): Enroll user (with Eureka `COURSE-SERVICE` verification & 404 contract), null parameter validation (400), `CourseVerificationClient` HTTP contract, check enrolled (true), check unenrolled (false), validate endpoint, get enrollments by user/course, unenroll.
+- **`assignment-service`** (10 tests): Create assignment, blank title validation (400), get all/by ID, non-existent assignment (404), update/delete assignment, submit assignment (with Eureka `ACCESS-SERVICE` enrollment check & 403 contract), `AccessVerificationClient` HTTP contract, submit to non-existent assignment (404), get submission.
+- **`usage-service`** (8 tests): Record activity, blank action validation (400), get history, record valid progress, record invalid progress (>100% or <0% returns 400), get progress, progress not found (404), delete progress.
+- **`ai-service`** (7 tests): NullPointerException query, recursion query, REST API query, generic doubt query, blank/null validation (400), get/delete AI history.
 - **`eureka-server`** (1 test): Spring context and registry lifecycle verification.
 
-**Result:** `BUILD SUCCESS` — 37 tests, 0 failures, 0 errors.
+**Result:** `BUILD SUCCESS` — 67 tests, 0 failures, 0 errors.
 
 ---
 

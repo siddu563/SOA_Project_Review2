@@ -12,6 +12,8 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
@@ -40,6 +42,8 @@ public class GatewayErrorExceptionHandler implements ErrorWebExceptionHandler {
             if (rse.getReason() != null) {
                 message = rse.getReason();
             }
+        } else if (hasCause(ex, ConnectException.class) || hasCause(ex, UnknownHostException.class)) {
+            status = HttpStatus.SERVICE_UNAVAILABLE;
         }
 
         if (status == HttpStatus.NOT_FOUND) {
@@ -63,6 +67,17 @@ public class GatewayErrorExceptionHandler implements ErrorWebExceptionHandler {
 
         DataBuffer buffer = response.bufferFactory().wrap(json.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));
+    }
+
+    private boolean hasCause(Throwable ex, Class<? extends Throwable> type) {
+        Throwable current = ex;
+        while (current != null) {
+            if (type.isInstance(current)) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private String escapeJson(String raw) {

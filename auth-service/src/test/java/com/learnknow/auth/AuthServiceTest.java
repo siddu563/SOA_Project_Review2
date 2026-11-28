@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -104,6 +105,10 @@ public class AuthServiceTest {
 
         String responseBody = result.getResponse().getContentAsString();
         assertNotNull(responseBody);
+        var json = objectMapper.readTree(responseBody);
+        assertThat(json.get("token").asText()).isNotBlank();
+        assertThat(json.get("type").asText()).isEqualTo("Bearer");
+        assertThat(json.get("user").has("password")).isFalse();
     }
 
     @Test
@@ -184,5 +189,60 @@ public class AuthServiceTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status", is(404)))
                 .andExpect(jsonPath("$.error", is("Not Found")));
+    }
+
+    @Test
+    void testRegisterInvalidRoleReturnsBadRequest() throws Exception {
+        RegisterRequest req = new RegisterRequest("Mallory", "mallory@example.com", "password123", "SUPERUSER");
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.message", containsString("Invalid role")));
+    }
+
+    @Test
+    void testMeAndUsersRbac() throws Exception {
+        RegisterRequest studentReg = new RegisterRequest("Stu", "stu@example.com", "secretPassword", "STUDENT");
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(studentReg)))
+                .andExpect(status().isCreated());
+
+        MvcResult studentLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("stu@example.com", "secretPassword"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String studentToken = objectMapper.readTree(studentLogin.getResponse().getContentAsString()).get("token").asText();
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email", is("stu@example.com")));
+
+        mockMvc.perform(get("/api/auth/users")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        RegisterRequest adminReg = new RegisterRequest("Adm", "adm@example.com", "secretPassword", "ADMIN");
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(adminReg)))
+                .andExpect(status().isCreated());
+
+        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("adm@example.com", "secretPassword"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String adminToken = objectMapper.readTree(adminLogin.getResponse().getContentAsString()).get("token").asText();
+
+        mockMvc.perform(get("/api/auth/users")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
     }
 }

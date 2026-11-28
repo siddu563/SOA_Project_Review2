@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -149,20 +150,53 @@ public class CourseServiceTest {
 
     @Test
     void testAddAndGetResources() throws Exception {
+        Course c = new Course(); c.title = "Java Masterclass"; courseRepository.save(c);
+        com.learnknow.course.model.Module m = new com.learnknow.course.model.Module();
+        m.course = c; m.title = "Module 1"; m.sequenceNo = 1;
+        com.learnknow.course.model.Module savedModule = moduleRepository.save(m);
+
         ResourceRequest r = new ResourceRequest("Java CheatSheet PDF", "PDF", "https://cdn.example.com/sheet.pdf", "PUBLIC");
 
-        MvcResult res = mockMvc.perform(post("/api/courses/modules/10/resources")
+        MvcResult res = mockMvc.perform(post("/api/courses/modules/" + savedModule.id + "/resources")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(r)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id", notNullValue()))
+                .andExpect(jsonPath("$.moduleId", is(savedModule.id.intValue())))
                 .andExpect(jsonPath("$.title", is("Java CheatSheet PDF")))
                 .andExpect(jsonPath("$.resourceType", is("PDF")))
                 .andReturn();
 
-        mockMvc.perform(get("/api/courses/modules/10/resources"))
+        mockMvc.perform(get("/api/courses/modules/" + savedModule.id + "/resources"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].title", is("Java CheatSheet PDF")));
+
+        Long resId = objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+        ResourceRequest updateR = new ResourceRequest("Updated CheatSheet", "DOCUMENT", "https://cdn.example.com/v2.pdf", "ENROLLED");
+        mockMvc.perform(put("/api/courses/resources/" + resId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title", is("Updated CheatSheet")));
+
+        mockMvc.perform(delete("/api/courses/resources/" + resId))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void testAddResourceToMissingModuleReturns404() throws Exception {
+        ResourceRequest r = new ResourceRequest("Orphan Resource", "PDF", "https://cdn.example.com/x.pdf", "PUBLIC");
+        MvcResult result = mockMvc.perform(post("/api/courses/modules/99999/resources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(r)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status", is(404)))
+                .andReturn();
+
+        var err = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(err.get("status").asInt()).isEqualTo(404);
+        assertThat(err.get("error").asText()).isEqualTo("Not Found");
+        assertThat(err.hasNonNull("timestamp")).isTrue();
     }
 }

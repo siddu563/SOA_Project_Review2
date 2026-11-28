@@ -1,16 +1,23 @@
 package com.learnknow.assignment;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.learnknow.assignment.client.AccessVerificationClient;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -19,6 +26,12 @@ public class AssignmentServiceApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(AssignmentServiceApplication.class, args);
+    }
+
+    @Bean
+    @LoadBalanced
+    public RestTemplate restTemplate() {
+        return new RestTemplate();
     }
 
     @Entity
@@ -37,6 +50,10 @@ public class AssignmentServiceApplication {
         public String description;
 
         public LocalDateTime dueDate;
+
+        @OneToMany(mappedBy = "assignment", cascade = CascadeType.ALL, orphanRemoval = true)
+        @JsonIgnore
+        public List<Submission> submissions = new ArrayList<>();
     }
 
     @Entity
@@ -46,7 +63,12 @@ public class AssignmentServiceApplication {
         @GeneratedValue(strategy = GenerationType.IDENTITY)
         public Long id;
 
-        @Column(nullable = false)
+        @ManyToOne(fetch = FetchType.LAZY)
+        @JoinColumn(name = "assignment_id", nullable = false)
+        @JsonIgnore
+        public Assignment assignment;
+
+        @Column(name = "assignment_id", insertable = false, updatable = false)
         public Long assignmentId;
 
         @Column(nullable = false)
@@ -77,18 +99,31 @@ public class AssignmentServiceApplication {
     public static class AssignmentController {
         private final AssignmentRepository assignmentRepository;
         private final SubmissionRepository submissionRepository;
+        private final AccessVerificationClient accessClient;
 
-        public AssignmentController(AssignmentRepository assignmentRepository, SubmissionRepository submissionRepository) {
+        public AssignmentController(
+                AssignmentRepository assignmentRepository,
+                SubmissionRepository submissionRepository,
+                AccessVerificationClient accessClient) {
             this.assignmentRepository = assignmentRepository;
             this.submissionRepository = submissionRepository;
+            this.accessClient = accessClient;
+        }
+
+        @GetMapping
+        @Transactional(readOnly = true)
+        public List<Assignment> getAll() {
+            return assignmentRepository.findAll();
         }
 
         @GetMapping("/course/{courseId}")
+        @Transactional(readOnly = true)
         public List<Assignment> getByCourse(@PathVariable("courseId") Long courseId) {
             return assignmentRepository.findByCourseId(courseId);
         }
 
         @GetMapping("/{id}")
+        @Transactional(readOnly = true)
         public Assignment getById(@PathVariable("id") Long id) {
             return assignmentRepository.findById(id)
                     .orElseThrow(() -> new NoSuchElementException("Assignment not found with id: " + id));
@@ -96,6 +131,7 @@ public class AssignmentServiceApplication {
 
         @PostMapping
         @ResponseStatus(HttpStatus.CREATED)
+        @Transactional
         public Assignment create(@Valid @RequestBody AssignmentRequest r) {
             Assignment a = new Assignment();
             a.courseId = r.courseId();
@@ -105,13 +141,37 @@ public class AssignmentServiceApplication {
             return assignmentRepository.save(a);
         }
 
+        @PutMapping("/{id}")
+        @Transactional
+        public Assignment update(@PathVariable("id") Long id, @Valid @RequestBody AssignmentRequest r) {
+            Assignment a = getById(id);
+            a.courseId = r.courseId();
+            a.title = r.title().trim();
+            a.description = r.description();
+            if (r.dueDate() != null) {
+                a.dueDate = r.dueDate();
+            }
+            return assignmentRepository.save(a);
+        }
+
+        @DeleteMapping("/{id}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        @Transactional
+        public void delete(@PathVariable("id") Long id) {
+            Assignment a = getById(id);
+            assignmentRepository.delete(a);
+        }
+
         @PostMapping("/{assignmentId}/submit")
+        @Transactional
         public Submission submit(
                 @PathVariable("assignmentId") Long assignmentId,
                 @Valid @RequestBody SubmitRequest r) {
-            getById(assignmentId); // ensure assignment exists
+            Assignment assignment = getById(assignmentId);
+            accessClient.verifyEnrolled(r.userId(), assignment.courseId);
             Submission s = submissionRepository.findByAssignmentIdAndUserId(assignmentId, r.userId())
                     .orElseGet(Submission::new);
+            s.assignment = assignment;
             s.assignmentId = assignmentId;
             s.userId = r.userId();
             s.code = r.code().trim();
@@ -121,6 +181,7 @@ public class AssignmentServiceApplication {
         }
 
         @GetMapping("/{assignmentId}/submissions/{userId}")
+        @Transactional(readOnly = true)
         public Submission getSubmission(
                 @PathVariable("assignmentId") Long assignmentId,
                 @PathVariable("userId") Long userId) {

@@ -11,7 +11,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -132,9 +134,29 @@ public class UsageServiceTest {
 
     @Test
     void testGetNonExistentProgressReturns404() throws Exception {
-        mockMvc.perform(get("/api/usage/progress/999/888"))
+        var res = mockMvc.perform(get("/api/usage/progress/999/888"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status", is(404)))
-                .andExpect(jsonPath("$.error", is("Not Found")));
+                .andExpect(jsonPath("$.error", is("Not Found")))
+                .andReturn();
+
+        var err = objectMapper.readTree(res.getResponse().getContentAsString());
+        assertThat(err.get("status").asInt()).isEqualTo(404);
+        assertThat(err.hasNonNull("timestamp")).isTrue();
+    }
+
+    @Test
+    void testDeleteProgress() throws Exception {
+        ProgressRequest req = new ProgressRequest(4L, 40L, 1L, 100.0);
+        mockMvc.perform(post("/api/usage/progress")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/usage/progress/4/40"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/usage/progress/4/40"))
+                .andExpect(status().isNotFound());
     }
 }
