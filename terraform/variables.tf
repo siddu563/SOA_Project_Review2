@@ -1,3 +1,9 @@
+variable "subscription_id" {
+  description = "Azure Subscription ID (or set ARM_SUBSCRIPTION_ID env var)"
+  type        = string
+  default     = null
+}
+
 variable "resource_group_name" {
   description = "Azure Resource Group name for LEARNKNOW deployment"
   type        = string

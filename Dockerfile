@@ -27,4 +27,4 @@ ARG SERVICE_NAME
 COPY --from=builder /workspace/${SERVICE_NAME}/target/*.jar app.jar
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-Xms64m", "-Xmx256m", "-XX:+UseContainerSupport", "-jar", "/app/app.jar"]

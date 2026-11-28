@@ -1,6 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
+# Provision 4GB swap so all 10 Docker containers + Maven builds run smoothly on B2s/B2ms VMs
+if [ ! -f /swapfile ]; then
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y ca-certificates curl gnupg git

@@ -241,7 +241,17 @@ After `terraform apply`, use the printed `api_gateway_url` and `eureka_dashboard
 
 ---
 
-## 10. Live Viva Demonstration Guide
+## 10. Team Members & Individual Contributions
+
+| Team Member | Key Responsibilities & Contributions |
+|---|---|
+| **Siddartha** | System architecture, Netflix Eureka Server (`8761`), Spring Cloud API Gateway (`8080`), global JWT & RBAC filter (`JwtGatewayFilter`), `common-lib` shared error handling, Docker Compose & Azure Terraform IaC deployment |
+| **Jayanth** | `auth-service` (`8081` — BCrypt, JWT issuance, RBAC endpoints), `course-service` (`8082` — Course/Module/Resource JPA entity relationships & CRUD), `access-service` (`8083` — Enrollment & Eureka `COURSE-SERVICE` verification) |
+| **Afreen** | `assignment-service` (`8084` — Submissions, enrollment gate & AI auto-grading integration), `usage-service` (`8085` — Activity & progress tracking), `ai-service` (`8086` — Programming doubt assistant & code evaluation), `certificate-service` (`8087` — Cross-service completion certificates & public verification), Postman & JUnit 5/AssertJ testing |
+
+---
+
+## 11. Live Viva Demonstration Guide
 
 A pre-configured automated demonstration script is provided:
 ```bash
