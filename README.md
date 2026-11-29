@@ -221,7 +221,12 @@ mvn clean test
 
 ---
 
-## 9. Review 3: Docker & Azure Cloud Deployment (IaC)
+## 9. Review 3: Docker & Cloud Deployment (AWS / Azure Terraform IaC)
+
+### Live Cloud Deployment URLs (AWS EC2 `us-east-1` — `m7i-flex.large`)
+- **API Gateway (Live Cloud Entry Point):** `http://32.200.147.70:8080` ([Health](http://32.200.147.70:8080/actuator/health) | [Gateway Routes](http://32.200.147.70:8080/actuator/gateway/routes))
+- **Eureka Dashboard (Live Cloud Registry):** `http://32.200.147.70:8761`
+- **Public Certificate Verification Demo:** `http://32.200.147.70:8080/api/certificates/verify/LK-CERT-0AB431CB`
 
 ### Option A: Run Full Stack via Docker Compose
 ```bash
@@ -229,15 +234,16 @@ docker compose up -d --build
 ```
 This launches PostgreSQL 17 (auto-creating all 7 `knowhub_*` databases via [init-databases.sql](docker/postgres/init-databases.sql)), `eureka-server` (`8761`), all 7 backend microservices (`8081`–`8087`), and `api-gateway` (`8080`).
 
-### Option B: Provision & Deploy on Azure with Terraform
-The [terraform/](terraform/main.tf) configuration provisions an Azure Resource Group, VNet, Subnet, Static Public IP, NSG (`22`, `8080`, `8761`), and Ubuntu 24.04 VM bootstrapped with Docker Compose via [cloud-init.sh](terraform/cloud-init.sh):
+### Option B: Provision & Deploy on AWS with Terraform (`terraform-aws/`)
+The [terraform-aws/](terraform-aws/main.tf) configuration provisions an AWS Key Pair, Security Group (`22`, `8080`, `8761`), and Ubuntu 24.04 EC2 instance (`m7i-flex.large`) bootstrapped with Docker Compose via [cloud-init.sh](terraform/cloud-init.sh):
 ```bash
-cd terraform
+cd terraform-aws
 terraform init
-terraform plan
-terraform apply
+terraform apply -auto-approve
 ```
-After `terraform apply`, use the printed `api_gateway_url` and `eureka_dashboard_url` outputs for remote Postman & browser verification.
+
+### Option C: Provision & Deploy on Azure with Terraform (`terraform/`)
+The [terraform/](terraform/main.tf) configuration provisions an Azure Resource Group, VNet, Subnet, Static Public IP, NSG (`22`, `8080`, `8761`), and Ubuntu 24.04 VM bootstrapped with Docker Compose via [cloud-init.sh](terraform/cloud-init.sh).
 
 ---
 
@@ -245,7 +251,7 @@ After `terraform apply`, use the printed `api_gateway_url` and `eureka_dashboard
 
 | Team Member | Key Responsibilities & Contributions |
 |---|---|
-| **Siddartha** | System architecture, Netflix Eureka Server (`8761`), Spring Cloud API Gateway (`8080`), global JWT & RBAC filter (`JwtGatewayFilter`), `common-lib` shared error handling, Docker Compose & Azure Terraform IaC deployment |
+| **Siddartha** | System architecture, Netflix Eureka Server (`8761`), Spring Cloud API Gateway (`8080`), global JWT & RBAC filter (`JwtGatewayFilter`), `common-lib` shared error handling, Docker Compose, AWS & Azure Terraform IaC deployment |
 | **Jayanth** | `auth-service` (`8081` — BCrypt, JWT issuance, RBAC endpoints), `course-service` (`8082` — Course/Module/Resource JPA entity relationships & CRUD), `access-service` (`8083` — Enrollment & Eureka `COURSE-SERVICE` verification) |
 | **Afreen** | `assignment-service` (`8084` — Submissions, enrollment gate & AI auto-grading integration), `usage-service` (`8085` — Activity & progress tracking), `ai-service` (`8086` — Programming doubt assistant & code evaluation), `certificate-service` (`8087` — Cross-service completion certificates & public verification), Postman & JUnit 5/AssertJ testing |
 

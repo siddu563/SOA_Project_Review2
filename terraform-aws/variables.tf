@@ -5,9 +5,9 @@ variable "aws_region" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type (t3.medium recommended for 10 Docker containers)"
+  description = "EC2 instance type (m7i-flex.large is Free Tier eligible with 8 GB RAM)"
   type        = string
-  default     = "t3.medium"
+  default     = "m7i-flex.large"
 }
 
 variable "ssh_public_key_path" {
