@@ -146,4 +146,12 @@ public class AiServiceTest {
                 .andExpect(jsonPath("$.status", is("GRADED")))
                 .andExpect(jsonPath("$.feedback", not(emptyString())));
     }
+
+    @Test
+    void testGetSupportedAiTopics() throws Exception {
+        mockMvc.perform(get("/api/ai/topics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(jsonPath("$", hasItem("Code Auto-Evaluation")));
+    }
 }

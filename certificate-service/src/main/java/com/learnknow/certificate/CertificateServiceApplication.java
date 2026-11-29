@@ -49,6 +49,8 @@ public class CertificateServiceApplication {
             Instant issuedAt
     ) {}
 
+    public record CertificateStatsResponse(Long userId, int totalCertificates) {}
+
     @RestController
     @RequestMapping("/api/certificates")
     public static class CertificateController {
@@ -91,6 +93,13 @@ public class CertificateServiceApplication {
         @Transactional(readOnly = true)
         public List<Certificate> getByUser(@PathVariable("userId") Long userId) {
             return repository.findByUserIdOrderByIssuedAtDesc(userId);
+        }
+
+        @GetMapping("/stats/{userId}")
+        @Transactional(readOnly = true)
+        public CertificateStatsResponse getUserStats(@PathVariable("userId") Long userId) {
+            int count = repository.findByUserIdOrderByIssuedAtDesc(userId).size();
+            return new CertificateStatsResponse(userId, count);
         }
 
         @GetMapping("/verify/{certificateCode}")

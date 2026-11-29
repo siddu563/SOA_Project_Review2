@@ -84,6 +84,11 @@ public class CertificateServiceTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
 
+        mockMvc.perform(get("/api/certificates/stats/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId", is(1)))
+                .andExpect(jsonPath("$.totalCertificates", is(1)));
+
         mockMvc.perform(delete("/api/certificates/" + id))
                 .andExpect(status().isNoContent());
 

@@ -154,6 +154,11 @@ public class AiServiceApplication {
             return new EvaluateCodeResponse(score, passed, status, summary);
         }
 
+        @GetMapping("/topics")
+        public List<String> getSupportedTopics() {
+            return List.of("NullPointerException", "Recursion", "REST API", "Exceptions", "Code Auto-Evaluation");
+        }
+
         @GetMapping("/history/{userId}")
         @Transactional(readOnly = true)
         public List<AIInteraction> getHistory(@PathVariable("userId") Long userId) {
