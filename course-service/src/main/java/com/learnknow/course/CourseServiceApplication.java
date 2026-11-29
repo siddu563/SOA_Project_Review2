@@ -42,6 +42,8 @@ public class CourseServiceApplication {
             String accessLevel
     ) {}
 
+    public record CourseStatsResponse(long totalCourses, long totalModules, long totalResources) {}
+
     @RestController
     @RequestMapping("/api/courses")
     public static class CourseController {
@@ -67,6 +69,12 @@ public class CourseServiceApplication {
                 return courses.findByTitleContainingIgnoreCase(query.trim());
             }
             return courses.findAll();
+        }
+
+        @GetMapping("/stats")
+        @Transactional(readOnly = true)
+        public CourseStatsResponse stats() {
+            return new CourseStatsResponse(courses.count(), modules.count(), resources.count());
         }
 
         @GetMapping("/{id}")

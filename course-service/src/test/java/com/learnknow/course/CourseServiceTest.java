@@ -199,4 +199,17 @@ public class CourseServiceTest {
         assertThat(err.get("error").asText()).isEqualTo("Not Found");
         assertThat(err.hasNonNull("timestamp")).isTrue();
     }
+
+    @Test
+    void testCourseStatsSummary() throws Exception {
+        Course c = new Course(); c.title = "Stats Course"; courseRepository.save(c);
+        com.learnknow.course.model.Module m = new com.learnknow.course.model.Module();
+        m.course = c; m.title = "Stats Module"; m.sequenceNo = 1; moduleRepository.save(m);
+
+        mockMvc.perform(get("/api/courses/stats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCourses", is(1)))
+                .andExpect(jsonPath("$.totalModules", is(1)))
+                .andExpect(jsonPath("$.totalResources", is(0)));
+    }
 }
